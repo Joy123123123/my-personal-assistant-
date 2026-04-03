@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Virtual Agent Dashboard</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: #0f0f1a;
+      color: #e0e0f0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 2rem 1rem;
+    }
+
+    header {
+      width: 100%;
+      max-width: 860px;
+      margin-bottom: 2rem;
+      text-align: center;
+    }
+
+    header h1 {
+      font-size: 1.8rem;
+      color: #a78bfa;
+      letter-spacing: .04em;
+    }
+
+    header p {
+      color: #9ca3af;
+      font-size: .9rem;
+      margin-top: .4rem;
+    }
+
+    .card {
+      background: #1a1a2e;
+      border: 1px solid #2d2d4e;
+      border-radius: 10px;
+      padding: 1.5rem;
+      width: 100%;
+      max-width: 860px;
+      margin-bottom: 1.5rem;
+    }
+
+    .card h2 {
+      font-size: 1rem;
+      color: #a78bfa;
+      margin-bottom: 1rem;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+    }
+
+    .input-row {
+      display: flex;
+      gap: .75rem;
+    }
+
+    input[type="text"] {
+      flex: 1;
+      background: #0f0f1a;
+      border: 1px solid #2d2d4e;
+      border-radius: 6px;
+      color: #e0e0f0;
+      font-size: .95rem;
+      padding: .6rem 1rem;
+      outline: none;
+      transition: border-color .2s;
+    }
+
+    input[type="text"]:focus { border-color: #a78bfa; }
+
+    button {
+      background: #7c3aed;
+      border: none;
+      border-radius: 6px;
+      color: #fff;
+      cursor: pointer;
+      font-size: .95rem;
+      padding: .6rem 1.4rem;
+      transition: background .2s;
+    }
+
+    button:hover { background: #6d28d9; }
+    button:disabled { background: #4b5563; cursor: not-allowed; }
+
+    #result-box {
+      margin-top: 1rem;
+      background: #0f0f1a;
+      border: 1px solid #2d2d4e;
+      border-radius: 6px;
+      padding: 1rem;
+      font-family: 'Courier New', monospace;
+      font-size: .85rem;
+      white-space: pre-wrap;
+      word-break: break-all;
+      min-height: 60px;
+      color: #a5f3a5;
+    }
+
+    #result-box.error { color: #f87171; }
+
+    /* Log table */
+    .log-header-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 1rem;
+    }
+
+    #refresh-btn {
+      background: #1f2937;
+      border: 1px solid #2d2d4e;
+      font-size: .8rem;
+      padding: .35rem .9rem;
+    }
+
+    #refresh-btn:hover { background: #374151; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: .85rem;
+    }
+
+    thead th {
+      color: #9ca3af;
+      text-align: left;
+      padding: .5rem .75rem;
+      border-bottom: 1px solid #2d2d4e;
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: .05em;
+      font-size: .75rem;
+    }
+
+    tbody tr { border-bottom: 1px solid #1e1e38; }
+    tbody tr:last-child { border-bottom: none; }
+
+    tbody td {
+      padding: .55rem .75rem;
+      vertical-align: top;
+      max-width: 200px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    td.mono {
+      font-family: 'Courier New', monospace;
+      color: #a5f3a5;
+      max-width: 260px;
+    }
+
+    td.rc-ok  { color: #34d399; text-align: center; }
+    td.rc-err { color: #f87171; text-align: center; }
+
+    .empty-msg {
+      text-align: center;
+      color: #4b5563;
+      padding: 1.5rem;
+      font-size: .9rem;
+    }
+
+    footer {
+      color: #4b5563;
+      font-size: .8rem;
+      margin-top: auto;
+      padding-top: 2rem;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>🤖 Virtual Agent Dashboard</h1>
+    <p>Send natural language instructions — the agent translates and executes them on the server.</p>
+  </header>
+
+  <!-- Command input -->
+  <div class="card">
+    <h2>Execute Command</h2>
+    <div class="input-row">
+      <input
+        type="text"
+        id="cmd-input"
+        placeholder="e.g. list files in the current directory"
+        autocomplete="off"
+      />
+      <button id="run-btn" onclick="runCommand()">Run</button>
+    </div>
+    <div id="result-box">Output will appear here…</div>
+  </div>
+
+  <!-- Execution logs -->
+  <div class="card">
+    <div class="log-header-row">
+      <h2 style="margin:0">Execution Logs</h2>
+      <button id="refresh-btn" onclick="loadLogs()">⟳ Refresh</button>
+    </div>
+    <div id="log-container">
+      <p class="empty-msg">No logs yet.</p>
+    </div>
+  </div>
+
+  <footer>Virtual Agent — powered by Gemini &amp; Flask</footer>
+
+  <script>
+    async function runCommand() {
+      const input = document.getElementById('cmd-input');
+      const resultBox = document.getElementById('result-box');
+      const runBtn = document.getElementById('run-btn');
+      const instruction = input.value.trim();
+
+      if (!instruction) return;
+
+      runBtn.disabled = true;
+      resultBox.className = '';
+      resultBox.textContent = 'Running…';
+
+      try {
+        const res = await fetch('/execute', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ command: instruction }),
+        });
+
+        const data = await res.json();
+
+        if (data.error) {
+          resultBox.className = 'error';
+          resultBox.textContent = 'Error: ' + data.error;
+        } else {
+          resultBox.textContent =
+            '$ ' + data.command + '\n\n' +
+            (data.stdout || '') +
+            (data.stderr ? '\n[stderr]\n' + data.stderr : '') +
+            '\n\nExit code: ' + data.returncode;
+        }
+
+        loadLogs();
+      } catch (err) {
+        resultBox.className = 'error';
+        resultBox.textContent = 'Request failed: ' + err.message;
+      } finally {
+        runBtn.disabled = false;
+      }
+    }
+
+    // Allow Enter key to submit
+    document.getElementById('cmd-input').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') runCommand();
+    });
+
+    async function loadLogs() {
+      const container = document.getElementById('log-container');
+      try {
+        const res = await fetch('/logs');
+        const logs = await res.json();
+
+        if (!logs.length) {
+          container.innerHTML = '<p class="empty-msg">No logs yet.</p>';
+          return;
+        }
+
+        const rows = logs.map(entry => {
+          const rcClass = entry.returncode === 0 ? 'rc-ok' : 'rc-err';
+          const rcText  = entry.returncode === 0 ? '✓ 0' : '✗ ' + entry.returncode;
+          return `<tr>
+            <td>${escHtml(entry.timestamp)}</td>
+            <td>${escHtml(entry.instruction)}</td>
+            <td class="mono">${escHtml(entry.command)}</td>
+            <td class="mono">${escHtml((entry.stdout || '').slice(0, 120))}</td>
+            <td class="${rcClass}">${rcText}</td>
+          </tr>`;
+        }).join('');
+
+        container.innerHTML = `
+          <table>
+            <thead>
+              <tr>
+                <th>Time (UTC)</th>
+                <th>Instruction</th>
+                <th>Command</th>
+                <th>Output</th>
+                <th>RC</th>
+              </tr>
+            </thead>
+            <tbody>${rows}</tbody>
+          </table>`;
+      } catch (err) {
+        container.innerHTML = '<p class="empty-msg">Failed to load logs.</p>';
+      }
+    }
+
+    function escHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // Load logs on page open
+    loadLogs();
+  </script>
+
+</body>
+</html>
