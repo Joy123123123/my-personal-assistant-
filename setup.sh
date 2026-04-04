@@ -15,18 +15,28 @@ fi
 
 echo "Using $($PYTHON --version)"
 
-# 2. Create a virtual environment if it doesn't already exist
-if [ ! -d ".venv" ]; then
-    echo "Creating virtual environment in .venv ..."
-    "$PYTHON" -m venv .venv
+# Detect Termux environment
+IS_TERMUX=false
+if [ -n "${TERMUX_VERSION:-}" ] || [ -d "/data/data/com.termux" ]; then
+    IS_TERMUX=true
 fi
 
-# 3. Activate the virtual environment
-# shellcheck disable=SC1091
-source .venv/bin/activate
+if [ "$IS_TERMUX" = false ]; then
+    # 2. Create a virtual environment if it doesn't already exist
+    if [ ! -d ".venv" ]; then
+        echo "Creating virtual environment in .venv ..."
+        "$PYTHON" -m venv .venv
+    fi
 
-# 4. Upgrade pip
-pip install --quiet --upgrade pip
+    # 3. Activate the virtual environment
+    # shellcheck disable=SC1091
+    source .venv/bin/activate
+
+    # 4. Upgrade pip (not allowed in Termux)
+    pip install --quiet --upgrade pip
+else
+    echo "Termux detected — skipping venv creation and pip upgrade."
+fi
 
 # 5. Install project dependencies
 echo "Installing dependencies from requirements.txt ..."
